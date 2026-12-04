@@ -2,73 +2,67 @@
 
 declare(strict_types=1);
 
+/**
+ * @author      Andreas Knollmann
+ * @copyright   Copyright (c) 2014-2026 Softwareentwicklung Andreas Knollmann
+ * @license     http://www.opensource.org/licenses/mit-license.php MIT
+ */
+
 namespace Infrangible\CatalogProductOptionSelect2\Plugin\Catalog\Block\Product\View\Options\Type;
 
-use Infrangible\Core\Helper\Block;
+use Infrangible\CatalogProductOptionSelect2\Model\OptionType;
 use Infrangible\Core\Helper\Registry;
 use Magento\Catalog\Block\Product\View\Options\Type\Select\MultipleFactory;
 
 /**
- * @author      Andreas Knollmann
- * @copyright   2014-2025 Softwareentwicklung Andreas Knollmann
- * @license     http://www.opensource.org/licenses/mit-license.php MIT
+ * Renders options of the type "select2" with the block Select\Multiple, which Magento only uses for drop-downs and
+ * multiple selects. The option is registered meanwhile, so that the plugin of the select block turns the list into a
+ * drop-down.
  */
 class Select
 {
-    /** @var MultipleFactory */
-    protected $multipleFactory;
-
-    /** @var Registry */
-    protected $registryHelper;
-
-    /** @var Block */
-    protected $blockHelper;
-
-    public function __construct(MultipleFactory $multipleFactory, Registry $registryHelper, Block $blockHelper)
-    {
-        $this->multipleFactory = $multipleFactory;
-        $this->registryHelper = $registryHelper;
-        $this->blockHelper = $blockHelper;
+    /**
+     * @param MultipleFactory $multipleFactory
+     * @param Registry $registryHelper
+     */
+    public function __construct(
+        protected MultipleFactory $multipleFactory,
+        protected Registry $registryHelper
+    ) {
     }
 
+    /**
+     * Renders the values of an option of the type "select2" as drop-down; other types are left to Magento.
+     *
+     * @param \Magento\Catalog\Block\Product\View\Options\Type\Select $subject
+     * @param callable $proceed
+     *
+     * @phpstan-param callable(): string $proceed
+     *
+     * @return string
+     */
     public function aroundGetValuesHtml(
         \Magento\Catalog\Block\Product\View\Options\Type\Select $subject,
         callable $proceed
     ): string {
         $option = $subject->getOption();
-        $optionType = $option->getType();
 
-        if ($optionType === 'select2') {
-            $this->registryHelper->register(
-                'current_option',
-                $option,
-                true
-            );
+        if ($option->getType() !== OptionType::SELECT2) {
+            return $proceed();
+        }
 
+        $this->registryHelper->register(OptionType::REGISTRY_KEY, $option, false, true);
+
+        try {
             $optionBlock = $this->multipleFactory->create();
 
             $optionBlock->setOption($option);
             $optionBlock->setProduct($subject->getProduct());
-            $optionBlock->setDataUsingMethod(
-                'skip_js_reload_price',
-                1
-            );
+            $optionBlock->setData('skip_js_reload_price', 1);
 
-            $result = $optionBlock->toHtml();
-
-            $this->registryHelper->unregister('current_option');
-
-            return sprintf(
-                '%s%s',
-                $result,
-                $this->blockHelper->renderChildTemplateBlock(
-                    $subject,
-                    'Infrangible_CatalogProductOptionSelect2::product/view/options/type/select2.phtml',
-                    ['option' => $option]
-                )
-            );
-        } else {
-            return $proceed();
+            return $optionBlock->toHtml();
+        } finally {
+            $this->registryHelper->unregister(OptionType::REGISTRY_KEY);
         }
     }
 }

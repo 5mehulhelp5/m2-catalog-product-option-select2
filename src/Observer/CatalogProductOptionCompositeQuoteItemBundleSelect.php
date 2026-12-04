@@ -2,35 +2,41 @@
 
 declare(strict_types=1);
 
+/**
+ * @author      Andreas Knollmann
+ * @copyright   Copyright (c) 2014-2026 Softwareentwicklung Andreas Knollmann
+ * @license     http://www.opensource.org/licenses/mit-license.php MIT
+ */
+
 namespace Infrangible\CatalogProductOptionSelect2\Observer;
 
+use Infrangible\CatalogProductOptionSelect2\Model\OptionType;
 use Magento\Catalog\Model\Product\Option;
 use Magento\Framework\DataObject;
 use Magento\Framework\Event\Observer;
 use Magento\Framework\Event\ObserverInterface;
 
 /**
- * @author      Andreas Knollmann
- * @copyright   2014-2025 Softwareentwicklung Andreas Knollmann
- * @license     http://www.opensource.org/licenses/mit-license.php MIT
+ * Lets the module Catalog Product Option Composite render options of the type "select2" in bundle items as drop-down.
  */
 class CatalogProductOptionCompositeQuoteItemBundleSelect implements ObserverInterface
 {
-    public function execute(Observer $observer)
+    /**
+     * Chooses the block of drop-downs for options of the type "select2".
+     *
+     * @param Observer $observer
+     *
+     * @return void
+     */
+    public function execute(Observer $observer): void
     {
-        /** @var Option $option */
         $option = $observer->getData('option');
+        $resultData = $observer->getData('result');
 
-        $optionType = $option->getType();
+        if ($option instanceof Option && $option->getType() === OptionType::SELECT2 &&
+            $resultData instanceof DataObject) {
 
-        if ($optionType === 'select2') {
-            /** @var DataObject $resultData */
-            $resultData = $observer->getData('result');
-
-            $resultData->setData(
-                'use_multiple_block',
-                true
-            );
+            $resultData->setData('use_multiple_block', true);
         }
     }
 }
